@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My Recipes</title>
+<style>
+:root{--bg:#f3f5f1;--card:#fff;--ink:#1f2a24;--mute:#66736b;--line:#d9dfd8;--acc:#2f5d50;--accink:#fff;--warn:#a23b2a}
+@media(prefers-color-scheme:dark){:root{--bg:#161c19;--card:#1e2622;--ink:#e6ebe7;--mute:#92a097;--line:#313b36;--acc:#7fb8a4;--accink:#10201a;--warn:#e58a78}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+h1,h2,h3{font-family:"Iowan Old Style",Georgia,"Songti SC","Noto Serif CJK SC",serif;font-weight:600;margin:0}
+main{max-width:720px;margin:0 auto;padding:20px 16px 80px}
+header{display:flex;align-items:center;gap:10px;margin-bottom:16px}
+header h1{flex:1;font-size:28px}
+button,input,textarea,select{font:inherit;color:inherit}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+button.pri{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+button.del{color:var(--warn)}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,.item:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input,textarea,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px}
+textarea{resize:vertical}
+label{display:block;margin:14px 0 4px;font-size:14px;color:var(--mute)}
+.row{display:flex;gap:10px}.row>div{flex:1}
+.list{display:grid;gap:10px;margin-top:14px}
+.item{display:flex;gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;cursor:pointer}
+.item .t{flex:1;min-width:0}
+.item h3{font-size:19px}
+.meta{color:var(--mute);font-size:14px}
+.empty{text-align:center;color:var(--mute);padding:48px 16px}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 0}
+.chip{border-radius:999px;padding:4px 12px;font-size:14px}
+.chip.on{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.tag{display:inline-block;font-size:13px;color:var(--mute);border:1px solid var(--line);border-radius:6px;padding:0 8px;margin:6px 6px 0 0;background:transparent}
+.thumb{width:64px;height:64px;border-radius:8px;object-fit:cover;flex:none;background:var(--line)}
+.hero{width:100%;max-height:340px;object-fit:cover;border-radius:10px;margin:12px 0}
+[hidden]{display:none!important}
+.pv{max-width:100%;max-height:200px;border-radius:8px;margin-top:8px;display:block}
+ul.ing{list-style:none;padding:0}
+ul.ing li{padding:6px 0;border-bottom:1px solid var(--line)}
+ul.ing label{display:flex;gap:10px;margin:0;font-size:16px;color:var(--ink);cursor:pointer}
+ul.ing input{width:auto}
+ul.ing input:checked+span{text-decoration:line-through;color:var(--mute)}
+ol.steps{padding-left:22px}ol.steps li{margin-bottom:10px}
+h2{font-size:22px;margin:24px 0 8px}
+.notes{background:var(--card);border-left:3px solid var(--acc);padding:10px 14px;border-radius:0 8px 8px 0;white-space:pre-wrap}
+.msg{color:var(--mute);font-size:14px;margin-top:20px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const KEY='my-recipes-v1',LKEY='my-recipes-lang';
+const CATS=['Cold dishes','Main Chinese','Main Western','Dessert','Bread','Baked sweets','Dumpling filling','Soup','Ingredients','Juices'];
+const PRESET=['quick','high protein'];
+const L={
+en:{title:'My recipes',add:'Add recipe',search:'Search by name, ingredient or tag',all:'All',tag:'Tag',clear:'clear',
+ none:'No recipes match these filters.',empty:'No recipes yet. Select Add recipe to write your first one.',
+ exp:'Export backup',imp:'Import backup',note:'Recipes and photos are saved in this browser on this device. Export a backup now and then.',
+ serv:n=>n+' servings',back:'Back',edit:'Edit',ing:'Ingredients',method:'Method',notes:'Notes',
+ fnew:'New recipe',fedit:'Edit recipe',name:'Name',cat:'Category',pick:'Choose a category',tags:'Tags (separate with commas)',
+ tagph:'e.g. spicy, vegetarian',sugg:'Suggested tags',photo:'Photo',rmph:'Remove photo',servl:'Servings',time:'Time',timeph:'e.g. 45 min',
+ ingl:'Ingredients (one per line)',stepl:'Method (one step per line)',save:'Save recipe',cancel:'Cancel',del:'Delete recipe',
+ nostore:'Your browser is not letting this page save data, so recipes and photos will be lost when you close it. Open the file directly in Safari from a normal folder (not a preview in Files or Mail), then use Export backup to keep copies.',hint:'Fill in both languages. Empty fields show the other language instead.',needName:'Give the recipe a name in at least one language.',confirmDel:'Delete this recipe? This cannot be undone.',noExp:'There are no recipes to export yet.',
+ imported:n=>n+' recipe(s) imported.',badFile:'That file is not a recipe backup.',saveFail:'Could not save. Storage may be full or blocked. Export a backup, and try removing some photos.',imgFail:'That image could not be read.',
+ cats:{},tagnames:{},other:'中文'},
+zh:{title:'我的食谱',add:'添加食谱',search:'按名称、食材或标签搜索',all:'全部',tag:'标签',clear:'清除',
+ none:'没有符合条件的食谱。',empty:'还没有食谱。点击“添加食谱”写下第一道吧。',
+ exp:'导出备份',imp:'导入备份',note:'食谱和照片保存在此设备的这个浏览器中。请定期导出备份。',
+ serv:n=>n+'人份',back:'返回',edit:'编辑',ing:'食材',method:'做法',notes:'备注',
+ fnew:'新食谱',fedit:'编辑食谱',name:'名称',cat:'分类',pick:'选择分类',tags:'标签（用逗号分隔）',
+ tagph:'例如：辣，素食',sugg:'推荐标签',photo:'照片',rmph:'删除照片',servl:'份量',time:'时间',timeph:'例如：45分钟',
+ ingl:'食材（每行一项）',stepl:'做法（每行一步）',save:'保存食谱',cancel:'取消',del:'删除食谱',
+ nostore:'浏览器不允许此页面保存数据，关闭后食谱和照片会丢失。请从普通文件夹用 Safari 直接打开此文件（不要在“文件”或邮件的预览中打开），并用“导出备份”保存副本。',hint:'请填写中英文两份内容。未填写的部分会显示另一种语言。',needName:'请至少用一种语言填写食谱名称。',confirmDel:'确定删除这个食谱吗？此操作无法撤销。',noExp:'还没有可导出的食谱。',
+ imported:n=>'已导入 '+n+' 个食谱。',badFile:'该文件不是食谱备份。',saveFail:'无法保存，存储空间可能已满或被阻止。请导出备份，并尝试删除部分照片。',imgFail:'无法读取这张图片。',
+ cats:{'Cold dishes':'冷菜','Main Chinese':'中式主菜','Main Western':'西式主菜','Dessert':'甜点','Bread':'面包','Baked sweets':'烘焙甜点','Dumpling filling':'饺子馅','Soup':'汤','Ingredients':'食材','Juices':'果汁'},
+ tagnames:{'quick':'快手','high protein':'高蛋白'},other:'English'}
+};
+let lang=localStorage.getItem(LKEY)==='zh'?'zh':'en';
+const t=k=>L[lang][k];
+const catName=c=>L[lang].cats[c]||c;
+const tagName=x=>L[lang].tagnames[x]||x;
+const tagKey=x=>Object.keys(L[lang].tagnames).find(k=>L[lang].tagnames[k]===x)||x;
+
+let storageOK=true;try{localStorage.setItem('t','1');localStorage.removeItem('t')}catch(e){storageOK=false}
+let recipes=[],view={name:'list'},query='',cat='',tagF='',draft='';
+try{recipes=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){recipes=[]}
+const CJK=/[\u4e00-\u9fff]/;
+const blank=()=>({title:'',time:'',ingredients:[],steps:[],notes:''});
+function norm(r){
+  if(!r.en&&!r.zh){
+    const x={title:String(r.title||''),time:String(r.time||''),ingredients:[].concat(r.ingredients||[]).map(String),steps:[].concat(r.steps||[]).map(String),notes:String(r.notes||'')};
+    const z=CJK.test(x.title+x.ingredients.join(''));
+    r={id:r.id,category:r.category,tags:r.tags,photo:r.photo,servings:r.servings,en:z?blank():x,zh:z?x:blank()};
+  }
+  r.en={...blank(),...r.en};r.zh={...blank(),...r.zh};
+  r.tags=[].concat(r.tags||[]).map(String);r.photo=typeof r.photo==='string'?r.photo:'';r.servings=r.servings||'';
+  r.category=CATS.includes(r.category)?r.category:'';
+  return r;
+}
+recipes=recipes.map(norm);
+const oth=()=>lang==='en'?'zh':'en';
+const g=(r,k)=>{const a=r[lang][k],b=r[oth()][k];return (Array.isArray(a)?a.length:a)?a:b};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(recipes))}catch(e){alert(t('saveFail'))}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const lines=x=>x.split('\n').map(s=>s.trim()).filter(Boolean);
+const $=s=>document.querySelector(s);
+const go=v=>{view=v;render();window.scrollTo(0,0)};
+const langBtn=()=>`<button data-act="lang" lang="${lang==='en'?'zh':'en'}">${t('other')}</button>`;
+const meta=r=>[r.servings&&L[lang].serv(r.servings),g(r,'time')].filter(Boolean).map(esc).join(', ');
+const tagsHTML=r=>(r.tags||[]).map(x=>`<button class="tag" data-tag="${esc(x)}">${esc(tagName(x))}</button>`).join('');
+
+function shrink(file){return new Promise((ok,no)=>{
+  const rd=new FileReader();rd.onerror=no;
+  rd.onload=()=>{const url=rd.result,im=new Image();
+    const fallback=()=>url.startsWith('data:image')&&url.length<1200000?ok(url):no();
+    im.onload=()=>{try{
+      const k=Math.min(1,800/Math.max(im.width,im.height)),c=document.createElement('canvas');
+      c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(im,0,0,c.width,c.height);
+      const d=c.toDataURL('image/jpeg',0.72);
+      if(!d.startsWith('data:image/jpeg')||d.length<200)throw 0;ok(d)}catch(e){fallback()}};
+    im.onerror=fallback;im.src=url};
+  rd.readAsDataURL(file)})}
+function showDraft(){const pv=$('#pv');pv.hidden=!draft;if(draft)pv.src=draft;$('#rmph').hidden=!draft}
+
+function render(){
+  document.documentElement.lang=lang;
+  const app=$('#app');
+  let h;
+  if(view.name==='list')h=listHTML();
+  else if(view.name==='show')h=showHTML(recipes.find(r=>r.id===view.id));
+  else h=formHTML(recipes.find(r=>r.id===view.id));
+  app.innerHTML=(storageOK?'':`<p class="notes" role="alert">${t('nostore')}</p>`)+(h||'');
+  bind();
+}
+
+function listHTML(){
+  const q=query.toLowerCase();
+  const shown=recipes.filter(r=>(!cat||r.category===cat)&&(!tagF||r.tags.includes(tagF))&&
+    (!q||([r.en,r.zh].map(x=>x.title+' '+x.ingredients.join(' ')).join(' ')+' '+r.tags.concat(r.tags.map(tagName)).join(' ')).toLowerCase().includes(q)))
+    .sort((a,b)=>g(a,'title').localeCompare(g(b,'title'),lang));
+  const n=c=>recipes.filter(r=>r.category===c).length;
+  return `<header><h1>${t('title')}</h1>${langBtn()}<button class="pri" data-act="new">${t('add')}</button></header>
+  <input id="q" type="search" placeholder="${t('search')}" value="${esc(query)}" aria-label="${t('search')}">
+  <div class="chips"><button class="chip ${cat?'':'on'}" data-cat="">${t('all')} (${recipes.length})</button>
+  ${CATS.map(c=>`<button class="chip ${cat===c?'on':''}" data-cat="${esc(c)}">${esc(catName(c))} (${n(c)})</button>`).join('')}</div>
+  ${tagF?`<div class="chips"><button class="chip on" data-tag="">${t('tag')}: ${esc(tagName(tagF))} (${t('clear')})</button></div>`:''}
+  <div class="list">${shown.length?shown.map(r=>`<div class="item" tabindex="0" role="button" data-id="${r.id}">
+    ${r.photo?`<img class="thumb" src="${r.photo}" alt="">`:''}
+    <div class="t"><h3>${esc(g(r,'title'))}</h3><div class="meta">${[r.category&&esc(catName(r.category)),meta(r)].filter(Boolean).join(', ')||'&nbsp;'}</div></div></div>`).join('')
+    :`<div class="empty">${recipes.length?t('none'):t('empty')}</div>`}</div>
+  <div class="bar"><button data-act="export">${t('exp')}</button><button data-act="import">${t('imp')}</button>
+  <input id="file" type="file" accept="application/json" hidden></div>
+  <p class="msg">${t('note')}</p>`;
+}
+
+function showHTML(r){
+  if(!r)return go({name:'list'});
+  const notes=g(r,'notes');
+  return `<header><button data-act="back">${t('back')}</button><h1></h1>${langBtn()}<button data-act="edit">${t('edit')}</button></header>
+  <h1 style="font-size:32px">${esc(g(r,'title'))}</h1>
+  <div class="meta">${[r.category&&esc(catName(r.category)),meta(r)].filter(Boolean).join(', ')}</div>
+  <div>${tagsHTML(r)}</div>
+  ${r.photo?`<img class="hero" src="${r.photo}" alt="${esc(g(r,'title'))}">`:''}
+  <h2>${t('ing')}</h2><ul class="ing">${g(r,'ingredients').map(i=>`<li><label><input type="checkbox"><span>${esc(i)}</span></label></li>`).join('')}</ul>
+  <h2>${t('method')}</h2><ol class="steps">${g(r,'steps').map(x=>`<li>${esc(x)}</li>`).join('')}</ol>
+  ${notes?`<h2>${t('notes')}</h2><div class="notes">${esc(notes)}</div>`:''}`;
+}
+
+function formHTML(r){
+  r=view.data||r||{category:'',tags:[],photo:'',servings:'',en:blank(),zh:blank()};
+  draft=r.photo||'';
+  const isEdit=!!view.id;
+  const sec=lg=>`<h2>${lg==='zh'?'中文':'English'}</h2>
+  <label for="title_${lg}">${t('name')}</label><input id="title_${lg}" lang="${lg}" value="${esc(r[lg].title)}">
+  <label for="time_${lg}">${t('time')}</label><input id="time_${lg}" lang="${lg}" placeholder="${L[lg].timeph}" value="${esc(r[lg].time)}">
+  <label for="ing_${lg}">${t('ingl')}</label><textarea id="ing_${lg}" lang="${lg}" rows="7">${esc(r[lg].ingredients.join('\n'))}</textarea>
+  <label for="steps_${lg}">${t('stepl')}</label><textarea id="steps_${lg}" lang="${lg}" rows="8">${esc(r[lg].steps.join('\n'))}</textarea>
+  <label for="notes_${lg}">${t('notes')}</label><textarea id="notes_${lg}" lang="${lg}" rows="3">${esc(r[lg].notes)}</textarea>`;
+  return `<header><h1>${isEdit?t('fedit'):t('fnew')}</h1>${langBtn()}</header>
+  <label for="cat">${t('cat')}</label><select id="cat"><option value="">${t('pick')}</option>${CATS.map(c=>`<option value="${esc(c)}" ${r.category===c?'selected':''}>${esc(catName(c))}</option>`).join('')}</select>
+  <label for="tags">${t('tags')}</label><input id="tags" placeholder="${t('tagph')}" value="${esc(r.tags.map(tagName).join(', '))}">
+  <div class="chips" aria-label="${t('sugg')}">${PRESET.map(p=>`<button type="button" class="chip" data-pre="${p}">+ ${esc(tagName(p))}</button>`).join('')}</div>
+  <label for="photo">${t('photo')}</label><input id="photo" type="file" accept="image/*">
+  <img id="pv" class="pv" alt="" ${draft?`src="${draft}"`:'hidden'}>
+  <button id="rmph" ${draft?'':'hidden'} style="margin-top:8px" data-act="rmphoto">${t('rmph')}</button>
+  <label for="serv">${t('servl')}</label><input id="serv" inputmode="numeric" value="${esc(r.servings)}">
+  <p class="msg">${t('hint')}</p>
+  ${sec(lang)}${sec(oth())}
+  <div class="bar"><button class="pri" data-act="save">${t('save')}</button><button data-act="cancel">${t('cancel')}</button>
+  ${isEdit?`<button class="del" data-act="delete">${t('del')}</button>`:''}</div>`;
+}
+
+function collect(){
+  const tags=[...new Set($('#tags').value.split(/[,，、]/).map(x=>tagKey(x.trim().toLowerCase())).filter(Boolean))];
+  const o={category:$('#cat').value,tags,photo:draft,servings:$('#serv').value.trim()};
+  ['en','zh'].forEach(lg=>o[lg]={title:$('#title_'+lg).value.trim(),time:$('#time_'+lg).value.trim(),
+    ingredients:lines($('#ing_'+lg).value),steps:lines($('#steps_'+lg).value),notes:$('#notes_'+lg).value.trim()});
+  return o;
+}
+
+function bind(){
+  const q=$('#q');if(q)q.oninput=e=>{query=e.target.value;const p=e.target.selectionStart;render();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
+  document.querySelectorAll('.item').forEach(el=>{
+    const open=()=>go({name:'show',id:el.dataset.id});
+    el.onclick=open;el.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open()}};
+  });
+  document.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act));
+  document.querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{cat=b.dataset.cat;render()});
+  document.querySelectorAll('[data-tag]').forEach(b=>b.onclick=()=>{tagF=b.dataset.tag;cat='';query='';go({name:'list'})});
+  document.querySelectorAll('[data-pre]').forEach(b=>b.onclick=()=>{
+    const cur=collect().tags,k=b.dataset.pre;
+    $('#tags').value=(cur.includes(k)?cur.filter(x=>x!==k):cur.concat(k)).map(tagName).join(', ');
+  });
+  const f=$('#file');if(f)f.onchange=importFile;
+  const ph=$('#photo');if(ph)ph.onchange=e=>{const f=e.target.files[0];if(f)shrink(f).then(d=>{draft=d;showDraft()}).catch(()=>alert(t('imgFail')))};
+}
+
+function act(a){
+  if(a==='lang'){
+    if(view.name==='form')view.data=collect();
+    lang=lang==='en'?'zh':'en';
+    try{localStorage.setItem(LKEY,lang)}catch(e){}
+    render();
+  }
+  else if(a==='new')go({name:'form'});
+  else if(a==='back'||a==='cancel')go({name:'list'});
+  else if(a==='rmphoto'){draft='';showDraft();$('#photo').value=''}
+  else if(a==='edit')go({name:'form',id:view.id});
+  else if(a==='save'){
+    const data=collect();
+    if(!data.en.title&&!data.zh.title){alert(t('needName'));$('#title_'+lang).focus();return}
+    let id=view.id;
+    if(id){Object.assign(recipes.find(r=>r.id===id),data)}
+    else{id=Date.now().toString(36)+Math.random().toString(36).slice(2,6);recipes.push({id,...data})}
+    save();go({name:'show',id});
+  }
+  else if(a==='delete'){
+    if(confirm(t('confirmDel'))){recipes=recipes.filter(r=>r.id!==view.id);save();go({name:'list'})}
+  }
+  else if(a==='export'){
+    if(!recipes.length){alert(t('noExp'));return}
+    const url=URL.createObjectURL(new Blob([JSON.stringify(recipes,null,2)],{type:'application/json'}));
+    const l=document.createElement('a');l.href=url;l.download='recipes-backup-'+new Date().toISOString().slice(0,10)+'.json';l.click();URL.revokeObjectURL(url);
+  }
+  else if(a==='import')$('#file').click();
+}
+
+function importFile(e){
+  const file=e.target.files[0];if(!file)return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const incoming=JSON.parse(rd.result);
+      if(!Array.isArray(incoming))throw 0;
+      let added=0;
+      incoming.forEach(r=>{
+        if(!r||typeof r!=='object')return;
+        const n=norm(JSON.parse(JSON.stringify(r)));
+        if(!(n.en.title||n.zh.title)||(n.id&&recipes.some(x=>x.id===n.id)))return;
+        n.id=n.id||Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+        recipes.push(n);added++;
+      });
+      save();alert(L[lang].imported(added));render();
+    }catch(_){alert(t('badFile'))}
+  };
+  rd.readAsText(file);
+}
+render();
+</script>
+</body>
+</html>
